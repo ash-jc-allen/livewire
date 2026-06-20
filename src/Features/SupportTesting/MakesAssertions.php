@@ -3,6 +3,7 @@
 namespace Livewire\Features\SupportTesting;
 
 use Illuminate\Testing\Constraints\SeeInOrder;
+use Livewire\Features\SupportAttributes\AttributeLevel;
 use PHPUnit\Framework\Assert as PHPUnit;
 use Illuminate\Support\Arr;
 
@@ -242,6 +243,52 @@ trait MakesAssertions
             PHPUnit::assertTrue($value($data));
         } else {
             PHPUnit::assertEquals($value, $data);
+        }
+
+        return $this;
+    }
+
+    function assertPropertyHasAttribute($names, $attribute)
+    {
+        $this->assertAttribute($names, $attribute, AttributeLevel::PROPERTY);
+
+        return $this;
+    }
+
+    function assertMethodHasAttribute($names, $attribute)
+    {
+        $this->assertAttribute($names, $attribute, AttributeLevel::METHOD);
+
+        return $this;
+    }
+
+    function assertComponentHasAttribute($attribute)
+    {
+        $this->assertAttribute([null], $attribute, AttributeLevel::ROOT);
+
+        return $this;
+    }
+
+    function assertAttribute($names, $attribute, $level)
+    {
+        $attributes = $this->lastState->getComponent()->getAttributes();
+
+        foreach (Arr::wrap($names) as $name) {
+            $foundProperty = $attributes->firstWhere(function ($attributeToInspect) use ($name, $attribute, $level) {
+                return $attributeToInspect->getLevel() === $level
+                    && $attributeToInspect->getName() === $name
+                    && $attributeToInspect instanceof $attribute;
+            });
+
+            if ($level === AttributeLevel::PROPERTY) {
+                $failureMessage = "Property [{$name}] does not have attribute [{$attribute}].";
+            } elseif ($level === AttributeLevel::METHOD) {
+                $failureMessage = "Method [{$name}] does not have attribute [{$attribute}].";
+            } else {
+                $failureMessage = 'Component does not have attribute [{$attribute}].';
+            }
+
+            PHPUnit::assertNotNull($foundProperty, $failureMessage);
         }
 
         return $this;
